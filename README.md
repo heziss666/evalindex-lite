@@ -145,13 +145,20 @@ tests/
 - 综合分数需有明确且固定权重，必须同时报告各维度分数。缺失任一规定维度时不输出整体 Index。
 - 公开测试集可能存在数据污染；只将独立、同协议的结果用于模型比较。
 
-## 建议迭代顺序（每步都能形成可检查交付物）
+## 当前进度与后续设计
 
-1. **M0：运行链路（当前）**：Replay → 单元测试 → 本地/API 模型端点。
-2. **M1：真实客观评测**：引入 MMLU-Pro（先抽样 30 题，再 100 题），保留选项映射、生成解析与解析失败原因；MATH-500 接入 Math-Verify；IFEval 接入官方 Strict/Loose 评分器，并保留其 4 个指标。
-3. **M2：Judge 校准**：自建 30–50 个任务，Atomic Rubric（5–8 项/题）；至少两名人工对 30 份回答复审，计算 Judge-vs-Human Agreement 与误判案例；Judge 输出结构化 verdict 和 reason。
-4. **M3：Pairwise & 排名**：对相同题目的两个模型输出成对比较，正反位置测试，计算 Win/Tie/Loss，先实现 Bradley–Terry，之后才考虑 Crowd-BT；综合指数采用预定义权重，排名报告提供置信区间。
-5. **M4：报告界面**：用 Streamlit 或其他前端查看模型对比、分科成绩、Badcase、成本/延迟、Prompt/配置、Judge 分歧。
+M1 已完成三项客观评测。M2 已用同一批 30 道 InFoBench 题完成 Qwen 与 Kimi 的正式评测，每个候选有 129 条逐项判分。[M1 实验报告](docs/m1-ifeval-report.md) · [M2 实验报告](docs/m2-infobench.md)
+
+后续设计以两个上游源码版本为参考：
+
+- **Agent Insight** 用评分点关联证据，为实验保存评分器快照，并单独保存人工修正。EvalIndex 后续将用题目 ID、要求 ID、回答哈希和评分器版本关联程序核验、Judge 原判与人工复核。[评分输出](https://gitcode.com/openeuler/agent-insight/blob/3aedcc9ad23453e53fb43d6d1b96f902528199c6/src/lib/evaluators/eval-output.ts) · [快照读取](https://gitcode.com/openeuler/agent-insight/blob/3aedcc9ad23453e53fb43d6d1b96f902528199c6/src/lib/evaluators/frozen-metadata.ts)
+- **Agentic Engineering Team** 用检查点记录工作流的开始、阶段推进和完成，并提供状态查询。EvalIndex 将从已有生成、判分日志推导阶段进度，显示成功、失败、待处理数量和下一步可续跑的阶段。[检查点](https://gitcode.com/openeuler/agentic-engineering-team/blob/d1a5fc3030056bbd6948c5bdb3256021235d63c1/src/core/checkpoint_manager.ts) · [状态查询](https://gitcode.com/openeuler/agentic-engineering-team/blob/d1a5fc3030056bbd6948c5bdb3256021235d63c1/src/cli/commands/workflow/status.ts)
+
+| 后续阶段 | 设计与验收 |
+| --- | --- |
+| M2 评分校准 | 在独立版本的自定义评分协议中，用程序数穿搭建议条数和逐条词数，计算花园尺寸及连通区域。逐项展示原判、实测值和人工意见。用已保存的回答离线重放，验收时应能读到 Kimi 穿搭的 6 个词数和花园的 9 个花区面积，并能追溯原始 official 判分。 |
+| M3 成对比较 | 对同题的两份回答交换展示顺序，各判一次，按回答哈希关联两次结果，报告胜、平、负、位置分歧与置信区间。模拟在第一轮判完后退出，续跑应复用第一轮，仅补齐缺失判定。 |
+| M4 报告 | 从汇总分下钻到题目、要求、原答、判定和证据。在同一页区分回答未通过、API 调用失败和待人工复核，按阶段展示覆盖率、延迟及新增费用。用 M2 已知误判和一次已恢复的超时核对展示结果。 |
 
 ## 验收清单
 
